@@ -30,7 +30,7 @@
   .marina a:focus-visible, .marina summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
   .marina [id] { scroll-margin-top: 14px; }
   @media (prefers-reduced-motion: no-preference) {
-    html:has(.marina) { scroll-behavior: smooth; }
+    html:has(.marina:not([data-marina-ready])) { scroll-behavior: smooth; }
   }
   .marina .flow {
     position: relative;
@@ -264,7 +264,7 @@
     </figure>
 
     <section class="price" aria-labelledby="marina-price">
-      <h2 class="display price-heading" id="marina-price">Прайс <em>лист</em></h2>
+      <h2 class="display price-heading" id="marina-price" tabindex="-1">Прайс <em>лист</em></h2>
 
       <details class="price-category" id="marina-aesthetic">
         <summary class="button">Эстетическая косметология</summary>
@@ -418,45 +418,114 @@
 </div>
 <script>
   (() => {
-    const details = document.querySelector('.marina details#marina-injection');
-    if (!details || !details.animate || details.hasAttribute('data-marina-motion')) return;
+    const page = document.querySelector('.marina');
+    if (!page || page.hasAttribute('data-marina-ready')) return;
 
-    const summary = details.querySelector('summary');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let animation = null;
-    let targetOpen = details.open;
+    const disclosures = new Map();
+    let scrollFrame = 0;
 
-    function finish() {
-      details.open = targetOpen;
-      animation?.cancel();
-      animation = null;
-      details.removeAttribute('data-marina-animating');
-    }
+    for (const details of page.querySelectorAll('.price-category')) {
+      if (!details.animate) continue;
 
-    details.setAttribute('data-marina-motion', '');
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      const startHeight = details.getBoundingClientRect().height;
-      targetOpen = !(animation ? targetOpen : details.open);
-      animation?.cancel();
+      const summary = details.querySelector('summary');
+      const longList = details.id === 'marina-injection';
+      let animation = null;
+      let targetOpen = details.open;
 
-      if (reducedMotion.matches) {
-        finish();
-        return;
+      function finish() {
+        details.open = targetOpen;
+        animation?.cancel();
+        animation = null;
+        details.removeAttribute('data-marina-animating');
       }
 
-      details.open = true;
-      const endHeight = (targetOpen ? details : summary).getBoundingClientRect().height;
-      details.setAttribute('data-marina-animating', '');
-      animation = details.animate(
-        [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
-        { duration: targetOpen ? 700 : 500, easing: 'cubic-bezier(.42, 0, .35, 1)', fill: 'both' }
-      );
-      animation.onfinish = finish;
+      details.setAttribute('data-marina-motion', '');
+      disclosures.set(details, () => {
+        targetOpen = true;
+        finish();
+      });
+
+      summary.addEventListener('click', (event) => {
+        event.preventDefault();
+        const startHeight = details.getBoundingClientRect().height;
+        targetOpen = !(animation ? targetOpen : details.open);
+        animation?.cancel();
+
+        if (reducedMotion.matches) {
+          finish();
+          return;
+        }
+
+        details.open = true;
+        const endHeight = (targetOpen ? details : summary).getBoundingClientRect().height;
+        details.setAttribute('data-marina-animating', '');
+        animation = details.animate(
+          [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+          {
+            duration: longList ? (targetOpen ? 700 : 500) : 450,
+            easing: 'cubic-bezier(.42, 0, .35, 1)',
+            fill: 'both'
+          }
+        );
+        animation.onfinish = finish;
+      });
+
+      reducedMotion.addEventListener?.('change', () => {
+        if (reducedMotion.matches && animation) finish();
+      });
+    }
+
+    function revealPrice(target) {
+      if (!target?.matches('details.price-category')) return;
+      const expand = disclosures.get(target);
+      if (expand) expand();
+      else target.open = true;
+    }
+
+    function stopScrolling() {
+      window.cancelAnimationFrame(scrollFrame);
+      scrollFrame = 0;
+    }
+
+    function scrollToAnchor(target) {
+      stopScrolling();
+      const startY = window.scrollY;
+      const startTime = performance.now();
+      const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+      const root = document.scrollingElement;
+
+      function step(now) {
+        const progress = reducedMotion.matches ? 1 : Math.min((now - startTime) / 550, 1);
+        const maxY = Math.max(0, root.scrollHeight - root.clientHeight);
+        const targetY = Math.max(0, Math.min(maxY, target.getBoundingClientRect().top + window.scrollY - margin));
+        const eased = progress * progress * (3 - 2 * progress);
+        window.scrollTo({ top: startY + (targetY - startY) * eased, behavior: 'instant' });
+        scrollFrame = progress < 1 ? window.requestAnimationFrame(step) : 0;
+      }
+
+      step(startTime);
+    }
+
+    page.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href^="#marina-"]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const target = document.getElementById(link.hash.slice(1));
+      if (!page.contains(target)) return;
+
+      event.preventDefault();
+      revealPrice(target);
+      if (window.location.hash !== link.hash) window.history.pushState(window.history.state, '', link.hash);
+      (target.querySelector('summary') || target).focus({ preventScroll: true });
+      scrollToAnchor(target);
     });
 
-    reducedMotion.addEventListener?.('change', () => {
-      if (reducedMotion.matches && animation) finish();
-    });
+    window.addEventListener('wheel', stopScrolling, { passive: true });
+    window.addEventListener('touchstart', stopScrolling, { passive: true });
+    window.addEventListener('popstate', stopScrolling);
+    window.addEventListener('hashchange', () => revealPrice(document.getElementById(window.location.hash.slice(1))));
+    revealPrice(document.getElementById(window.location.hash.slice(1)));
+    page.setAttribute('data-marina-ready', '');
   })();
 </script>
