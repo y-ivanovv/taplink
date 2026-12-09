@@ -23,6 +23,7 @@
     isolation: isolate;
     container-type: inline-size;
     overflow: hidden;
+    overflow: clip;
     width: 100%;
     max-width: 480px;
     margin-inline: auto;
@@ -36,8 +37,11 @@
   .marina :where(h1, h2, h3, h4, p, ul, dl, dd) { color: inherit; }
   .marina img { display: block; max-width: none; }
   .marina a { color: inherit; }
-  .marina a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .marina a:focus-visible, .marina summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
   .marina [id] { scroll-margin-top: 14px; }
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(.marina) { scroll-behavior: smooth; }
+  }
   .marina .flow {
     position: relative;
     padding: 5.92cqw 5.25cqw 7.33cqw;
@@ -90,7 +94,9 @@
     text-transform: uppercase;
   }
   .marina .button.filled { background: var(--dark); }
-  .marina a.button:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+  .marina a.button:hover, .marina summary.button:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+  .marina summary.button { cursor: pointer; list-style: none; }
+  .marina summary.button::-webkit-details-marker { display: none; }
 
   .marina .about { margin-top: 7.08cqw; }
   .marina .about .display { margin-left: -1cqw; font-size: 9.58cqw; }
@@ -155,7 +161,20 @@
   }
   .marina .price-heading em { font: italic 400 8.33cqw/1.096 'Playfair Display', Georgia, serif; text-transform: none; }
   .marina .price-category { margin-top: 2.5cqw; }
-  .marina .price-category + .price-category { margin-top: 5.92cqw; }
+  .marina .price-category[data-marina-animating] { overflow: hidden; overflow: clip; }
+  @media (prefers-reduced-motion: no-preference) {
+    .marina .price-category:not([data-marina-motion])::details-content {
+      display: grid;
+      grid-template-rows: minmax(0, 0fr);
+      align-items: start;
+      overflow: clip;
+      transition: grid-template-rows 450ms cubic-bezier(.2, .65, .3, 1), content-visibility 450ms allow-discrete;
+    }
+    .marina .price-category[open]:not([data-marina-motion])::details-content { grid-template-rows: minmax(0, 1fr); }
+    .marina #marina-injection:not([data-marina-motion])::details-content {
+      transition: grid-template-rows 700ms cubic-bezier(.42, 0, .35, 1), content-visibility 700ms allow-discrete;
+    }
+  }
   .marina .price-panel {
     margin-top: 2.5cqw;
     padding: 2.92cqw 10.45cqw 5.7cqw;
@@ -213,7 +232,7 @@
       <figure class="crop hero-photo"><img src="assets/7a1d7.png" alt="Марина Маркарян" fetchpriority="high"></figure>
       <nav class="actions hero-actions" aria-label="Быстрые переходы">
         <a class="button" href="#marina-price">Перейти к прайсу</a>
-        <a class="button filled" data-booking="general" href="#marina-contacts">Записаться</a>
+        <a class="button filled" data-booking="general" href="https://wa.me/79286353595" target="_blank" rel="noopener">Записаться</a>
       </nav>
     </header>
 
@@ -257,10 +276,10 @@
     <section class="price" aria-labelledby="marina-price">
       <h2 class="display price-heading" id="marina-price">Прайс <em>лист</em></h2>
 
-      <section class="price-category" aria-labelledby="marina-aesthetic-title">
-        <p class="button" id="marina-aesthetic">Эстетическая косметология</p>
+      <details class="price-category" id="marina-aesthetic">
+        <summary class="button">Эстетическая косметология</summary>
         <div class="price-panel">
-          <h3 id="marina-aesthetic-title">Эстетическая косметология</h3>
+          <h3>Эстетическая косметология</h3>
           <div class="price-group"><dl><div class="price-row"><dt><strong>Консультация</strong></dt><dd>1000 ₽</dd></div></dl></div>
           <div class="price-group">
             <h4>Чистка лица</h4>
@@ -286,12 +305,12 @@
           <div class="price-group"><dl><div class="price-row"><dt><strong>Массаж лица</strong></dt><dd>1000 ₽</dd></div></dl></div>
           <div class="price-group"><dl><div class="price-row"><dt><strong>Ламинирование ресниц</strong></dt><dd>2000 ₽</dd></div></dl></div>
         </div>
-      </section>
+      </details>
 
-      <section class="price-category" aria-labelledby="marina-injection-title">
-        <p class="button filled" id="marina-injection">Инъекционная косметология</p>
+      <details class="price-category" id="marina-injection">
+        <summary class="button filled">Инъекционная косметология</summary>
         <div class="price-panel injection">
-          <h3 id="marina-injection-title">Инъекционная косметология</h3>
+          <h3>Инъекционная косметология</h3>
           <div class="price-group"><dl><div class="price-row"><dt><strong>Консультация</strong></dt><dd>1000 ₽</dd></div></dl></div>
           <div class="price-group">
             <h4>Биоревитализация</h4>
@@ -388,25 +407,69 @@
             </dl>
           </div>
         </div>
-      </section>
+      </details>
     </section>
 
     <section class="booking" aria-labelledby="marina-booking-title">
       <h2 class="display" id="marina-booking-title">Не знаете,<br>какая<br>процедура<br>вам нужна?</h2>
-      <a class="button filled" data-booking="consultation" href="#marina-contacts">Записаться на консультацию</a>
+      <a class="button filled" data-booking="consultation" href="https://wa.me/79286353595" target="_blank" rel="noopener">Записаться на консультацию</a>
       <p class="booking-note">*Консультация бесплатна при проведении процедуры в день обращения.</p>
       <h2 class="display booking-choice">Уже выбрали<br>необходимую<br>процедуру?</h2>
-      <a class="button filled" data-booking="procedure" href="#marina-contacts">Записаться на процедуру</a>
+      <a class="button filled" data-booking="procedure" href="https://wa.me/79286353595" target="_blank" rel="noopener">Записаться на процедуру</a>
     </section>
   </div>
 
   <footer class="contacts" id="marina-contacts" aria-label="Контакты">
     <p>г. Кисловодск, ул. Чкалова, 59</p>
-    <span class="social social-whatsapp" data-social="whatsapp"><img src="assets/3fd13.svg" alt="">WhatsApp</span>
+    <a class="social social-whatsapp" data-social="whatsapp" href="https://wa.me/79286353595" target="_blank" rel="noopener"><img src="assets/3fd13.svg" alt="">WhatsApp</a>
     <p>г. Ставрополь, ул. Пирогова, 102</p>
-    <span class="social" data-social="instagram"><img src="assets/e33fa.svg" alt="">Instagram</span>
+    <a class="social" data-social="instagram" href="https://www.instagram.com/marina.markaryan.cosm" target="_blank" rel="noopener"><img src="assets/e33fa.svg" alt="">Instagram</a>
   </footer>
 </div>
+<script>
+  (() => {
+    const details = document.querySelector('.marina details#marina-injection');
+    if (!details || !details.animate || details.hasAttribute('data-marina-motion')) return;
+
+    const summary = details.querySelector('summary');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let animation = null;
+    let targetOpen = details.open;
+
+    function finish() {
+      details.open = targetOpen;
+      animation?.cancel();
+      animation = null;
+      details.removeAttribute('data-marina-animating');
+    }
+
+    details.setAttribute('data-marina-motion', '');
+    summary.addEventListener('click', (event) => {
+      event.preventDefault();
+      const startHeight = details.getBoundingClientRect().height;
+      targetOpen = !(animation ? targetOpen : details.open);
+      animation?.cancel();
+
+      if (reducedMotion.matches) {
+        finish();
+        return;
+      }
+
+      details.open = true;
+      const endHeight = (targetOpen ? details : summary).getBoundingClientRect().height;
+      details.setAttribute('data-marina-animating', '');
+      animation = details.animate(
+        [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+        { duration: targetOpen ? 700 : 500, easing: 'cubic-bezier(.42, 0, .35, 1)', fill: 'both' }
+      );
+      animation.onfinish = finish;
+    });
+
+    reducedMotion.addEventListener?.('change', () => {
+      if (reducedMotion.matches && animation) finish();
+    });
+  })();
+</script>
 <!-- taplink:end -->
 </body>
 </html>
