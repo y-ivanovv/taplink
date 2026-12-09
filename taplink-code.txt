@@ -490,17 +490,30 @@
 
     function scrollToAnchor(target) {
       stopScrolling();
-      const startY = window.scrollY;
+      const root = document.scrollingElement || document.documentElement;
+      let container = root;
+      for (let parent = target.parentElement; parent && parent !== root; parent = parent.parentElement) {
+        const overflow = getComputedStyle(parent).overflowY;
+        if (/^(auto|scroll|overlay)$/.test(overflow) && parent.scrollHeight > parent.clientHeight) {
+          container = parent;
+          break;
+        }
+      }
+
+      const usesWindow = container === root;
+      const scroller = usesWindow ? window : container;
+      const startY = usesWindow ? window.scrollY : container.scrollTop;
       const startTime = performance.now();
       const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
-      const root = document.scrollingElement;
 
       function step(now) {
         const progress = reducedMotion.matches ? 1 : Math.min((now - startTime) / 550, 1);
-        const maxY = Math.max(0, root.scrollHeight - root.clientHeight);
-        const targetY = Math.max(0, Math.min(maxY, target.getBoundingClientRect().top + window.scrollY - margin));
+        const currentY = usesWindow ? window.scrollY : container.scrollTop;
+        const viewportTop = usesWindow ? 0 : container.getBoundingClientRect().top + container.clientTop;
+        const maxY = Math.max(0, container.scrollHeight - container.clientHeight);
+        const targetY = Math.max(0, Math.min(maxY, target.getBoundingClientRect().top - viewportTop + currentY - margin));
         const eased = progress * progress * (3 - 2 * progress);
-        window.scrollTo({ top: startY + (targetY - startY) * eased, behavior: 'instant' });
+        scroller.scrollTo({ top: startY + (targetY - startY) * eased, behavior: 'instant' });
         scrollFrame = progress < 1 ? window.requestAnimationFrame(step) : 0;
       }
 
